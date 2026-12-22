@@ -18,6 +18,16 @@ static ColorMixer target_mixer;
 
 static uint32_t rng_state = 0x12345678;
 
+__attribute__((import_module("wasi_snapshot_preview1"), import_name("random_get")))
+extern int32_t random_get(void *buf, size_t len);
+
+static void seed_rng(void)
+{
+    uint32_t seed = 0;
+    if (random_get(&seed, sizeof seed) == 0 && seed != 0)
+        rng_state = seed;
+}
+
 static inline uint8_t random_u8(void)
 {
     uint32_t x = rng_state;
@@ -124,34 +134,40 @@ static Channel zero_channel(void)
 }
 #endif
 
-void _start(void) { 
+void init(void) {
     for(int i = 0; i < 10; i++) {
-        for(int j = 0; j < 4; j++) {
-            lights[i][j] = (BoppoRGB) {0};
+            for(int j = 0; j < 4; j++) {
+                lights[i][j] = (BoppoRGB) {0};
+            }
         }
-    }
-#ifdef TEST
-    target_mixer = (ColorMixer){
-        .red   = fixed_channel(),
-        .green = zero_channel(),
-        .blue  = zero_channel(),
-    };
-#endif
-    target_mixer = (ColorMixer){
-        .red   = random_channel(),
-        .green = random_channel(),
-        .blue  = random_channel(),
-    };
-    active_mixer = (ColorMixer) {
-        .red   = random_channel(),
-        .green = random_channel(),
-        .blue  = random_channel(),
-    };
-    set_all_button_lights();
-    set_active_mixer_light();
-    set_target_mixer_light();
-    set_equal_light();
-    boppo_set_and_flush_lights(lights);     
+    #ifdef TEST
+        target_mixer = (ColorMixer){
+            .red   = fixed_channel(),
+            .green = zero_channel(),
+            .blue  = zero_channel(),
+        };
+    #else
+        target_mixer = (ColorMixer){
+            .red   = random_channel(),
+            .green = random_channel(),
+            .blue  = random_channel(),
+        };
+    #endif
+        active_mixer = (ColorMixer) {
+            .red   = random_channel(),
+            .green = random_channel(),
+            .blue  = random_channel(),
+        };
+        set_all_button_lights();
+        set_active_mixer_light();
+        set_target_mixer_light();
+        set_equal_light();
+        boppo_set_and_flush_lights(lights);   
+}
+
+void _start(void) { 
+    seed_rng();
+    init();
     for (;;) {
         BoppoEvent event = boppo_wait(-1);
         if (event.type == BOPPO_EXIT)
@@ -176,6 +192,13 @@ void _start(void) {
                         break;
                     case 7:
                         increment(&active_mixer.blue.lower);
+                        break;
+                    case 4:
+                        active_mixer = target_mixer;
+                        break;
+                    case 9:
+                        init();
+                        set_target_mixer_light();
                         break;
                     default:
                         break;
