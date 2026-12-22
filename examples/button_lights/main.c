@@ -84,6 +84,20 @@ static void set_all_button_lights() {
     set_button_lights(7, active_mixer.blue.lower, (BoppoRGB) {.r=0, .g = 0, .b = 255});
 }
 
+static void set_equal_light() {
+    BoppoRGB val = (BoppoRGB){.r=255,.g=0,.b=0};
+    if(active_mixer.red.upper == target_mixer.red.upper &&
+        active_mixer.red.lower == target_mixer.red.lower &&
+        active_mixer.green.upper == target_mixer.green.upper &&
+        active_mixer.green.lower == target_mixer.green.lower &&
+        active_mixer.blue.upper == target_mixer.blue.upper &&
+        active_mixer.blue.lower == target_mixer.blue.lower) {
+            val = (BoppoRGB) {.r=0,.g=255,.b=0};
+        }
+        for(int i = 0; i < 4; i++)
+            lights[9][i] = val;
+}
+
 static Channel random_channel(void)
 {
     return (Channel){
@@ -92,12 +106,37 @@ static Channel random_channel(void)
     };
 }
 
+#ifdef TEST
+static Channel fixed_channel(void)
+{
+    return (Channel){
+        .upper = 3,
+        .lower = 3,
+    };
+}
+
+static Channel zero_channel(void)
+{
+    return (Channel){
+        .upper = 0,
+        .lower = 0,
+    };
+}
+#endif
+
 void _start(void) { 
     for(int i = 0; i < 10; i++) {
         for(int j = 0; j < 4; j++) {
             lights[i][j] = (BoppoRGB) {0};
         }
     }
+#ifdef TEST
+    target_mixer = (ColorMixer){
+        .red   = fixed_channel(),
+        .green = zero_channel(),
+        .blue  = zero_channel(),
+    };
+#endif
     target_mixer = (ColorMixer){
         .red   = random_channel(),
         .green = random_channel(),
@@ -111,6 +150,7 @@ void _start(void) {
     set_all_button_lights();
     set_active_mixer_light();
     set_target_mixer_light();
+    set_equal_light();
     boppo_set_and_flush_lights(lights);     
     for (;;) {
         BoppoEvent event = boppo_wait(-1);
@@ -145,6 +185,7 @@ void _start(void) {
         }
         set_all_button_lights();
         set_active_mixer_light();
+        set_equal_light();
         boppo_set_and_flush_lights(lights);     
     }
 }
