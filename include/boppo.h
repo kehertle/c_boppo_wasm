@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+// Order of buttons as defined in https://docs.rs/boppo_core/latest/boppo_core/struct.Lights.html#ordering
+enum { BOPPO_BUTTON_TOP, BOPPO_BUTTON_LEFT, BOPPO_BUTTON_RIGHT, BOPPO_BUTTON_BOTTOM };
 typedef struct { uint8_t r, g, b; } BoppoRGB;
 typedef BoppoRGB BoppoLights[10][4];
 _Static_assert(sizeof(BoppoLights) == 120, "Invalid RGB layout");
