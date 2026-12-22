@@ -6,7 +6,7 @@ set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 function(boppo_add_activity name)
-    find_program(WASM_LD wasm-ld HINTS "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../.tools" REQUIRED)
+    find_program(WASM_LD wasm-ld REQUIRED)
     add_library(${name}_objects OBJECT ${ARGN})
     target_link_libraries(${name}_objects PRIVATE boppo::boppo)
     target_compile_options(${name}_objects PRIVATE -std=c11 -Oz -Wall -Wextra -ffreestanding)

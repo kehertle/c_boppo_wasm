@@ -5,9 +5,8 @@
 functions and decodes events with `boppo_wait()`. The CMake target is
 `boppo::boppo`. Each activity owns its `_start` function and event loop.
 
-Requires CMake 3.20+, Clang with wasm32 support and wasm-ld. This checkout
-uses a local Zig wrapper for wasm-ld in .tools/. A fresh checkout can use
-LLVM's wasm-ld on PATH. No Rust, Cargo or libc required.
+Requires CMake 3.20+, Clang with wasm32 support and `wasm-ld` on PATH.
+On macOS, install the linker with `brew install lld`.
 
 ## Build from the repository root
 
