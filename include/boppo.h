@@ -14,14 +14,14 @@ enum {
     BOPPO_INVALID_PATH = -3, BOPPO_INVALID_PARAMETER = -4, BOPPO_UNKNOWN = -255
 };
 
-#define HOST(name) __attribute__((import_module("host"), import_name(#name))) name
-uint64_t HOST(boppo_poll)(int32_t timeout_ms);
-void HOST(boppo_set_and_flush_lights)(const void *rgb);
-int32_t HOST(boppo_execute_command)(const char *cmd, size_t length);
-int32_t HOST(boppo_play_sound_instruction)(const char *json, size_t length);
-int32_t HOST(boppo_set_sound_controller_parameter)(uint64_t id, int32_t param, float value);
-void HOST(boppo_stop_all_sounds)(void);
-#undef HOST
+#define BOPPO_IMPORT(name) __attribute__((import_module("host"), import_name(#name))) name
+uint64_t BOPPO_IMPORT(boppo_poll)(int32_t timeout_ms);
+void BOPPO_IMPORT(boppo_set_and_flush_lights)(const void *rgb);
+int32_t BOPPO_IMPORT(boppo_execute_command)(const char *cmd, size_t length);
+int32_t BOPPO_IMPORT(boppo_play_sound_instruction)(const char *json, size_t length);
+int32_t BOPPO_IMPORT(boppo_set_sound_controller_parameter)(uint64_t id, int32_t param, float value);
+void BOPPO_IMPORT(boppo_stop_all_sounds)(void);
+#undef BOPPO_IMPORT
 
 typedef struct {
     uint8_t type, button;

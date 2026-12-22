@@ -1,19 +1,32 @@
-# Boppo C activity
+# Boppo C bindings
 
-Edit main.c. The starter lights held buttons green and leaves the others dim blue.
-The host calls _start and returns to the menu when it exits.
+[include/boppo.h](include/boppo.h) is a header-only C11 library for the
+[Boppo Wasm API](https://developer.boppo.com/docs/wasm/). It exposes the host
+functions and decodes events with `boppo_wait()`. The CMake target is
+`boppo::boppo`. Each activity owns its `_start` function and event loop.
+
+Requires CMake 3.20+, Clang with wasm32 support and wasm-ld. This checkout
+uses a local Zig wrapper for wasm-ld in .tools/. A fresh checkout can use
+LLVM's wasm-ld on PATH. No Rust, Cargo or libc required.
+
+## Build from the repository root
 
     cmake -S . -B build
     cmake --build build
 
-Output is build/activity.wasm. Put it in its own activity directory under
-/sd/activities/user/wasm/ on the tablet. Place any relative audio assets beside it.
+The [button lights example](examples/button_lights/) turns held buttons green.
+Output is `build/examples/button_lights/button_lights.wasm`. Both root and
+standalone builds generate `compile_commands.json` in their build directory.
 
-Requires CMake 3.20+, Clang with wasm32 support and wasm-ld on PATH or in .tools/.
-This checkout uses a local wrapper for Zig 0.13.0's wasm-ld. A fresh checkout
-can use LLVM's wasm-ld directly. No libc, Rust or Cargo required.
+## Start a new activity
 
-See boppo.h for the [Boppo host API](https://developer.boppo.com/docs/wasm/).
-For button events, held is a ten-bit mask and button is the changed index.
-For finished audio events, read audio_id. Pass UTF-8 byte lengths excluding
-the terminating zero to command and sound functions.
+Copy only the example sources and CMake file. From the repository root run
+
+    mkdir ../my_activity
+    cp examples/button_lights/{CMakeLists.txt,main.c} ../my_activity/
+    cmake -S ../my_activity -B ../my_activity/build -DBOPPO_ROOT="$PWD"
+    cmake --build ../my_activity/build
+
+Change `project(button_lights LANGUAGES C)` to use your activity name.
+List any extra C sources after main.c in `boppo_add_activity`.
+Keep audio assets beside the resulting Wasm file on the device.
