@@ -13,7 +13,8 @@ typedef struct {
     Channel blue;
 } ColorMixer;
 
-static ColorMixer mixer;
+static ColorMixer active_mixer;
+static ColorMixer target_mixer;
 
 static uint32_t rng_state = 0x12345678;
 
@@ -42,12 +43,12 @@ static uint8_t brightness(Channel channel)
     return (255 * level * level + 32) / 64;
 }
 
-static BoppoRGB mix_color(void)
+static BoppoRGB mix_color(const ColorMixer* mixer)
 {
     return (BoppoRGB){
-        .r = brightness(mixer.red),
-        .g = brightness(mixer.green),
-        .b = brightness(mixer.blue),
+        .r = brightness(mixer->red),
+        .g = brightness(mixer->green),
+        .b = brightness(mixer->blue),
     };
 }
 
@@ -60,11 +61,27 @@ static void set_button_lights(unsigned int button, unsigned int num_lights_on, B
     }
 }
 
-static void set_mixer_lights() {
-    BoppoRGB mixed = mix_color();
+static void set_active_mixer_light() {
+    BoppoRGB mixed = mix_color(&active_mixer);
     for(unsigned int i = 0; i < 4; i++) {
         lights[3][i] = mixed;
     }
+}
+
+static void set_target_mixer_light() {
+    BoppoRGB mixed = mix_color(&target_mixer);
+    for(unsigned int i = 0; i < 4; i++) {
+        lights[8][i] = mixed;
+    }
+}
+
+static void set_all_button_lights() {
+    set_button_lights(0, active_mixer.red.upper, (BoppoRGB) {.r=255, .g = 0, .b = 0});
+    set_button_lights(5, active_mixer.red.lower, (BoppoRGB) {.r=255, .g = 0, .b = 0});
+    set_button_lights(1, active_mixer.green.upper, (BoppoRGB) {.r=0, .g = 255, .b = 0});
+    set_button_lights(6, active_mixer.green.lower, (BoppoRGB) {.r=0, .g = 255, .b = 0});
+    set_button_lights(2, active_mixer.blue.upper, (BoppoRGB) {.r=0, .g = 0, .b = 255});
+    set_button_lights(7, active_mixer.blue.lower, (BoppoRGB) {.r=0, .g = 0, .b = 255});
 }
 
 static Channel random_channel(void)
@@ -75,29 +92,25 @@ static Channel random_channel(void)
     };
 }
 
-static void init_mixer(void)
-{
-    mixer = (ColorMixer){
-        .red   = random_channel(),
-        .green = random_channel(),
-        .blue  = random_channel(),
-    };
-}
-
 void _start(void) { 
     for(int i = 0; i < 10; i++) {
         for(int j = 0; j < 4; j++) {
             lights[i][j] = (BoppoRGB) {0};
         }
     }
-    init_mixer();
-    set_button_lights(0, mixer.red.upper, (BoppoRGB) {.r=255, .g = 0, .b = 0});
-    set_button_lights(5, mixer.red.lower, (BoppoRGB) {.r=255, .g = 0, .b = 0});
-    set_button_lights(1, mixer.blue.upper, (BoppoRGB) {.r=0, .g = 0, .b = 255});
-    set_button_lights(6, mixer.blue.lower, (BoppoRGB) {.r=0, .g = 0, .b = 255});
-    set_button_lights(2, mixer.green.upper, (BoppoRGB) {.r=0, .g = 255, .b = 0});
-    set_button_lights(7, mixer.green.lower, (BoppoRGB) {.r=0, .g = 255, .b = 0});
-    set_mixer_lights();
+    target_mixer = (ColorMixer){
+        .red   = random_channel(),
+        .green = random_channel(),
+        .blue  = random_channel(),
+    };
+    active_mixer = (ColorMixer) {
+        .red   = random_channel(),
+        .green = random_channel(),
+        .blue  = random_channel(),
+    };
+    set_all_button_lights();
+    set_active_mixer_light();
+    set_target_mixer_light();
     boppo_set_and_flush_lights(lights);     
     for (;;) {
         BoppoEvent event = boppo_wait(-1);
@@ -107,28 +120,22 @@ void _start(void) {
             if(event.pressed) {
                 switch(event.button) {
                     case 0:
-                        increment(&mixer.red.upper);
-                        set_button_lights(event.button, mixer.red.upper, (BoppoRGB) {.r=255, .g = 0, .b = 0});
+                        increment(&active_mixer.red.upper);
                         break;
                     case 5:
-                        increment(&mixer.red.lower);
-                        set_button_lights(event.button, mixer.red.lower, (BoppoRGB) {.r=255, .g = 0, .b = 0});
+                        increment(&active_mixer.red.lower);
                         break;
                     case 1:
-                        increment(&mixer.blue.upper);
-                        set_button_lights(event.button, mixer.blue.upper, (BoppoRGB) {.r=0, .g = 0, .b = 255});
+                        increment(&active_mixer.green.upper);
                         break;
                     case 6:
-                        increment(&mixer.blue.lower);
-                        set_button_lights(event.button, mixer.blue.lower, (BoppoRGB) {.r=0, .g = 0, .b = 255});
+                        increment(&active_mixer.green.lower);
                         break;
                     case 2:
-                        increment(&mixer.green.upper);
-                        set_button_lights(event.button, mixer.green.upper, (BoppoRGB) {.r=0, .g = 255, .b = 0});
+                        increment(&active_mixer.blue.upper);
                         break;
                     case 7:
-                        increment(&mixer.green.lower);
-                        set_button_lights(event.button, mixer.green.lower, (BoppoRGB) {.r=0, .g = 255, .b = 0});
+                        increment(&active_mixer.blue.lower);
                         break;
                     default:
                         break;
@@ -136,7 +143,8 @@ void _start(void) {
                 }
             }
         }
-        set_mixer_lights();
+        set_all_button_lights();
+        set_active_mixer_light();
         boppo_set_and_flush_lights(lights);     
     }
 }
