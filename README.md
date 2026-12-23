@@ -36,6 +36,11 @@ Refer to activities README.md for information as well.
 
 Example loading the `color_matcher` activity.
 
+Prereq ensure you have discovered and allowed your machine to connect to boppo
+```
+boppo discover wifi
+```
+
 Step 1 upload the new build
 ```
 boppo wifi upload-file \
