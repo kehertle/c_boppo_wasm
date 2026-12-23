@@ -155,9 +155,9 @@ void init(void) {
             .blue  = random_channel(),
         };
         active_mixer = (ColorMixer) {
-            .red   = random_channel(),
-            .green = random_channel(),
-            .blue  = random_channel(),
+            .red   = 0,
+            .green = 0,
+            .blue  = 0,
         };
     #endif
         set_all_button_lights();
