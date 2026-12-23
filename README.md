@@ -4,7 +4,9 @@
 
 ##  Docker
 
-This is meant to use docker.
+This is meant to use docker. 
+
+.vscode directory provides settings to allow for intellisense without having to attach to a running dev container.
 
 Step 1 is to build
 ```
@@ -20,8 +22,6 @@ Step 3 is to run any command you want in the container.
 ```
 docker compose -f docker/docker-compose.yaml exec bash
 ```
-
-I use vscode and setup a compatibility "clangd" to support intellisense so I don't have to attach to the container using vscode dev containers.
 
 ## Build from the repository root
 
