@@ -4,7 +4,7 @@
 
 ##  Docker
 
-Its easiest to use the docker image to build.
+This is meant to use docker.
 
 Step 1 is to build
 ```
@@ -32,3 +32,12 @@ All the activities listed in the top level CMakeLists.txt will build.
 
 Refer to activities README.md for information as well.
 
+## License
+
+The bindings, activities, and build scripts are available under the [MIT License](LICENSE).
+You may use, modify, distribute, and sell them for any purpose. Include the copyright
+and permission notices with copies or substantial portions of the software.
+
+The software is provided as is, without warranty. The license disclaims liability
+for claims and damages to the extent permitted by law. Third-party tools and
+dependencies retain their own licenses.
