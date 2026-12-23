@@ -5,6 +5,8 @@
 __attribute__((import_module("wasi_snapshot_preview1"), import_name("random_get")))
 extern int32_t random_get(void *buf, size_t len);
 
+enum {STATE_INTRO, STATE_PLAYING};
+
 static BoppoLights lights;
 
 typedef struct {
@@ -17,6 +19,7 @@ static ColorLevel active_mixer;
 static ColorLevel target_mixer;
 
 static uint32_t rng_state = 0x12345678;
+static unsigned int state = STATE_INTRO;
 
 static void seed_rng(void)
 {
@@ -36,6 +39,34 @@ static inline uint8_t random_u8(void)
     rng_state = x;
 
     return (uint8_t)(x >> 24);
+}
+
+static int colors_match(void)
+{
+    return active_mixer.red_level == target_mixer.red_level &&
+           active_mixer.green_level == target_mixer.green_level &&
+           active_mixer.blue_level == target_mixer.blue_level;
+}
+
+static void play_intro_sound(void)
+{
+    static const char sound[] =
+        "{\"i\": \"controller\", \"sound\": \"assets/intro.qoa\"," 
+        "\"id\": 0, \"speed\": 1.0, \"volume\": 1.0, \"paused\": false}";
+    boppo_play_sound_instruction(sound, sizeof sound - 1);
+}
+
+static void stop_intro_sound(void)
+{
+    boppo_set_sound_controller_parameter(0,0,0);
+}
+
+static void play_match_sound(void)
+{
+    static const char sound[] =
+        "{\"i\":\"repeat\",\"times\":2,\"sound\":"
+        "{\"i\":\"speed\",\"multiplier\":5.0,\"sound\":\"assets/add.qoa\"}}";
+    boppo_play_sound_instruction(sound, sizeof sound - 1);
 }
 
 static void increment(uint8_t *level)
@@ -123,13 +154,12 @@ static void set_all_button_lights(void)
 
 static void set_equal_light() {
     BoppoRGB val = (BoppoRGB){.r=255,.g=0,.b=0};
-    if(active_mixer.red_level == target_mixer.red_level &&
-        active_mixer.green_level == target_mixer.green_level &&
-        active_mixer.blue_level == target_mixer.blue_level) {
-            val = (BoppoRGB) {.r=0,.g=255,.b=0};
-        }
-        for(int i = 0; i < 4; i++)
-            lights[9][i] = val;
+    if(colors_match()) {
+        val = (BoppoRGB) {.r=0,.g=255,.b=0};
+        play_match_sound();
+    }
+    for(int i = 0; i < 4; i++)
+        lights[9][i] = val;
 }
 
 static uint8_t random_channel(void)
@@ -175,44 +205,54 @@ void init(void) {
 
 void _start(void) { 
     seed_rng();
+    state = STATE_INTRO;
     init();
+    play_intro_sound();
     for (;;) {
         BoppoEvent event = boppo_wait(-1);
         if (event.type == BOPPO_EXIT)
             return;
         if (event.type == BOPPO_BUTTON) {
             if(event.pressed) {
-                switch(event.button) {
-                    case 0:
-                        increment(&active_mixer.red_level);
-                        break;
-                    case 5:
-                        decrement(&active_mixer.red_level);
-                        break;
-                    case 1:
-                        increment(&active_mixer.green_level);
-                        break;
-                    case 6:
-                        decrement(&active_mixer.green_level);
-                        break;
-                    case 2:
-                        increment(&active_mixer.blue_level);
-                        break;
-                    case 7:
-                        decrement(&active_mixer.blue_level);
-                        break;
-                    case 4:
-                        active_mixer = target_mixer;
-                        break;
-                    case 9:
-                        init();
-                        set_target_mixer_light();
-                        break;
-                    default:
-                        break;
+                if(state == STATE_INTRO) {
+                    stop_intro_sound();
+                } else {
+                    switch(event.button) {
+                        case 0:
+                            increment(&active_mixer.red_level);
+                            break;
+                        case 5:
+                            decrement(&active_mixer.red_level);
+                            break;
+                        case 1:
+                            increment(&active_mixer.green_level);
+                            break;
+                        case 6:
+                            decrement(&active_mixer.green_level);
+                            break;
+                        case 2:
+                            increment(&active_mixer.blue_level);
+                            break;
+                        case 7:
+                            decrement(&active_mixer.blue_level);
+                            break;
+                        case 4:
+                            active_mixer = target_mixer;
+                            break;
+                        case 9:
+                            init();
+                            set_target_mixer_light();
+                            break;
+                        default:
+                            break;
 
+                    }
                 }
             }
+        }
+        if (event.type == BOPPO_FINISHED_AUDIO) {
+            if(event.audio_id == 0)
+                state = STATE_PLAYING;
         }
         set_all_button_lights();
         set_active_mixer_light();
