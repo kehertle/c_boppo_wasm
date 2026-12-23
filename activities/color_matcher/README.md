@@ -1,4 +1,8 @@
-# Button lights
+# Color Matcher
+
+Change RGB buttons and try to match an example.
+
+## Build
 
 Run these commands from this directory.
 
