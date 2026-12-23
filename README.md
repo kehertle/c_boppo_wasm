@@ -34,6 +34,8 @@ Refer to activities README.md for information as well.
 
 ## Upload an activity to the boppo
 
+There are some issues with running boppo in the container. It is best to install and run the `boppo` command best outside docker.
+
 Example loading the `color_matcher` activity.
 
 Prereq ensure you have discovered and allowed your machine to connect to boppo
@@ -55,6 +57,7 @@ boppo wifi execute-command \
   "start wasm user/wasm/color_matcher/color_matcher.wasm"
 Executed successfully%                                                                                                      
 ```
+
 
 ## License
 
