@@ -32,33 +32,6 @@ All the activities listed in the top level CMakeLists.txt will build.
 
 Refer to activities README.md for information as well.
 
-## Upload an activity to the boppo
-
-There are some issues with running boppo in the container. It is best to install and run the `boppo` command best outside docker.
-
-Example loading the `color_matcher` activity.
-
-Prereq ensure you have discovered and allowed your machine to connect to boppo
-```
-boppo discover wifi
-```
-
-Step 1 upload the new build
-```
-boppo wifi upload-file \
-  --host-path build/activities/color_matcher/color_matcher.wasm \
-  --device-path /sd/activities/user/wasm/color_matcher/color_matcher.wasm
-done  [========================================================================================]  1.84 KiB/1.84 KiB  304 B/sUploaded build/activities/color_matcher/color_matcher.wasm -> /sd/activities/user/wasm/color_matcher/color_matcher.wasm
-```
-
-Step 2 start the activity
-```
-boppo wifi execute-command \
-  "start wasm user/wasm/color_matcher/color_matcher.wasm"
-Executed successfully%                                                                                                      
-```
-
-
 ## License
 
 The bindings, activities, and build scripts are available under the [MIT License](LICENSE).

@@ -1,18 +1,20 @@
 #include "boppo.h"
 
+#define NUM_COLOR_LEVELS 6
+
 __attribute__((import_module("wasi_snapshot_preview1"), import_name("random_get")))
 extern int32_t random_get(void *buf, size_t len);
 
 static BoppoLights lights;
 
 typedef struct {
-    uint8_t red;
-    uint8_t green;
-    uint8_t blue;
-} ColorMixer;
+    uint8_t red_level;
+    uint8_t green_level;
+    uint8_t blue_level;
+} ColorLevel;
 
-static ColorMixer active_mixer;
-static ColorMixer target_mixer;
+static ColorLevel active_mixer;
+static ColorLevel target_mixer;
 
 static uint32_t rng_state = 0x12345678;
 
@@ -38,29 +40,34 @@ static inline uint8_t random_u8(void)
 
 static void increment(uint8_t *level)
 {
-    if(*level < 5)
+    if (*level < 5) {
+        static const char sound[] = "\"assets/add.qoa\"";
         *level = (*level + 1);
+        boppo_play_sound_instruction(sound, sizeof sound - 1);
+    }
 }
 
 static void decrement(uint8_t *level)
 {
-    if(*level > 0)
+    if (*level > 0) {
+        static const char sound[] = "\"assets/subtract.qoa\"";
         *level = (*level - 1);
+        boppo_play_sound_instruction(sound, sizeof sound - 1);
+    }
 }
 
-static uint8_t brightness(uint8_t channel)
+static uint8_t brightness(uint8_t level)
 {
-    uint32_t level = channel;
-    const uint32_t max_squared = 25; //num levels - 1 * num levels - 1
+    const uint32_t max_squared = (NUM_COLOR_LEVELS - 1) * (NUM_COLOR_LEVELS - 1); 
     return (255 * level * level + max_squared / 2) / max_squared;
 }
 
-static BoppoRGB mix_color(const ColorMixer* mixer)
+static BoppoRGB mix_color(const ColorLevel* mixer)
 {
     return (BoppoRGB){
-        .r = brightness(mixer->red),
-        .g = brightness(mixer->green),
-        .b = brightness(mixer->blue),
+        .r = brightness(mixer->red_level),
+        .g = brightness(mixer->green_level),
+        .b = brightness(mixer->blue_level),
     };
 }
 
@@ -78,9 +85,9 @@ static void set_target_mixer_light() {
     }
 }
 
-static void set_channel_lights(uint8_t button, uint8_t channel, BoppoRGB color)
+static void set_level_lights(uint8_t button, uint8_t level, BoppoRGB color)
 {
-    uint8_t index = channel < 3 ? button + 5 : button;
+    uint8_t index = level < 3 ? button + 5 : button;
 
     BoppoRGB dim = {
         .r = color.r ? 80 : 0,
@@ -93,7 +100,7 @@ static void set_channel_lights(uint8_t button, uint8_t channel, BoppoRGB color)
         lights[button + 5][i] = dim;
     }
 
-    switch (channel % 3) {
+    switch (level % 3) {
         case 0:
             lights[index][BOPPO_BUTTON_BOTTOM] = color;
             break;
@@ -109,16 +116,16 @@ static void set_channel_lights(uint8_t button, uint8_t channel, BoppoRGB color)
 
 static void set_all_button_lights(void)
 {
-    set_channel_lights(0, active_mixer.red,   (BoppoRGB){255, 0, 0});
-    set_channel_lights(1, active_mixer.green, (BoppoRGB){0, 255, 0});
-    set_channel_lights(2, active_mixer.blue,  (BoppoRGB){0, 0, 255});
+    set_level_lights(0, active_mixer.red_level,   (BoppoRGB){255, 0, 0});
+    set_level_lights(1, active_mixer.green_level, (BoppoRGB){0, 255, 0});
+    set_level_lights(2, active_mixer.blue_level,  (BoppoRGB){0, 0, 255});
 }
 
 static void set_equal_light() {
     BoppoRGB val = (BoppoRGB){.r=255,.g=0,.b=0};
-    if(active_mixer.red == target_mixer.red &&
-        active_mixer.green == target_mixer.green &&
-        active_mixer.blue == target_mixer.blue) {
+    if(active_mixer.red_level == target_mixer.red_level &&
+        active_mixer.green_level == target_mixer.green_level &&
+        active_mixer.blue_level == target_mixer.blue_level) {
             val = (BoppoRGB) {.r=0,.g=255,.b=0};
         }
         for(int i = 0; i < 4; i++)
@@ -127,8 +134,7 @@ static void set_equal_light() {
 
 static uint8_t random_channel(void)
 {
-    // wrap at six. 0 - 5 inclusive button levels.
-    return random_u8() % (6);
+    return random_u8() % (NUM_COLOR_LEVELS);
 }
 
 void init(void) {
@@ -149,15 +155,15 @@ void init(void) {
             .blue  = 0,
         };
     #else
-        target_mixer = (ColorMixer){
-            .red   = random_channel(),
-            .green = random_channel(),
-            .blue  = random_channel(),
+        target_mixer = (ColorLevel){
+            .red_level   = random_channel(),
+            .green_level = random_channel(),
+            .blue_level  = random_channel(),
         };
-        active_mixer = (ColorMixer) {
-            .red   = 0,
-            .green = 0,
-            .blue  = 0,
+        active_mixer = (ColorLevel) {
+            .red_level   = 0,
+            .green_level = 0,
+            .blue_level  = 0,
         };
     #endif
         set_all_button_lights();
@@ -178,22 +184,22 @@ void _start(void) {
             if(event.pressed) {
                 switch(event.button) {
                     case 0:
-                        increment(&active_mixer.red);
+                        increment(&active_mixer.red_level);
                         break;
                     case 5:
-                        decrement(&active_mixer.red);
+                        decrement(&active_mixer.red_level);
                         break;
                     case 1:
-                        increment(&active_mixer.green);
+                        increment(&active_mixer.green_level);
                         break;
                     case 6:
-                        decrement(&active_mixer.green);
+                        decrement(&active_mixer.green_level);
                         break;
                     case 2:
-                        increment(&active_mixer.blue);
+                        increment(&active_mixer.blue_level);
                         break;
                     case 7:
-                        decrement(&active_mixer.blue);
+                        decrement(&active_mixer.blue_level);
                         break;
                     case 4:
                         active_mixer = target_mixer;
