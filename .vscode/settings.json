@@ -1,8 +1,5 @@
 {
   "C_Cpp.intelliSenseEngine": "disabled",
-  "clangd.arguments": [
-    "--compile-commands-dir=${workspaceFolder}/build",
-    "--background-index",
-    "--clang-tidy"
-  ]
+  "clangd.path": "${workspaceFolder}/.vscode/clangd",
+  "clangd.arguments": ["--compile-commands-dir=/src/build", "--background-index", "--clang-tidy"]
 }

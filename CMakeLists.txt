@@ -8,5 +8,5 @@ target_include_directories(boppo INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include"
 target_compile_features(boppo INTERFACE c_std_11)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    add_subdirectory(examples/button_lights)
+    add_subdirectory(activities/button_lights)
 endif()

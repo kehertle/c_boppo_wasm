@@ -1,0 +1,6 @@
+services:
+  c_boppo_wasm:
+    build: .
+    network_mode: host
+    volumes:
+      - ..:/src
