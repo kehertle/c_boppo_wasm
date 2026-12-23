@@ -3,8 +3,7 @@
 static BoppoLights lights;
 
 typedef struct {
-    uint8_t upper;
-    uint8_t lower;
+    uint8_t state;
 } Channel;
 
 typedef struct {
@@ -43,14 +42,21 @@ static inline uint8_t random_u8(void)
 
 static void increment(uint8_t *level)
 {
-    *level = (*level + 1) % 5;
+    if(*level < 5)
+        *level = (*level + 1);
+}
+
+static void decrement(uint8_t *level)
+{
+    if(*level > 0)
+        *level = (*level - 1);
 }
 
 static uint8_t brightness(Channel channel)
 {
-    uint32_t level = channel.upper + channel.lower;
-
-    return (255 * level * level + 32) / 64;
+    uint32_t level = channel.state;
+    uint32_t max_squared = 25; //num levels - 1 * num levels - 1
+    return (255 * level * level + max_squared / 2) / max_squared;
 }
 
 static BoppoRGB mix_color(const ColorMixer* mixer)
@@ -60,15 +66,6 @@ static BoppoRGB mix_color(const ColorMixer* mixer)
         .g = brightness(mixer->green),
         .b = brightness(mixer->blue),
     };
-}
-
-static void set_button_lights(unsigned int button, unsigned int num_lights_on, BoppoRGB val) {
-    for(unsigned int i = 0; i < 4; i++) {
-        if(i < num_lights_on)
-            lights[button][i] = val;
-        else
-            lights[button][i] = (BoppoRGB) {.r = 0, .b = 0, .g = 0};
-    }
 }
 
 static void set_active_mixer_light() {
@@ -85,23 +82,47 @@ static void set_target_mixer_light() {
     }
 }
 
-static void set_all_button_lights() {
-    set_button_lights(0, active_mixer.red.upper, (BoppoRGB) {.r=255, .g = 0, .b = 0});
-    set_button_lights(5, active_mixer.red.lower, (BoppoRGB) {.r=255, .g = 0, .b = 0});
-    set_button_lights(1, active_mixer.green.upper, (BoppoRGB) {.r=0, .g = 255, .b = 0});
-    set_button_lights(6, active_mixer.green.lower, (BoppoRGB) {.r=0, .g = 255, .b = 0});
-    set_button_lights(2, active_mixer.blue.upper, (BoppoRGB) {.r=0, .g = 0, .b = 255});
-    set_button_lights(7, active_mixer.blue.lower, (BoppoRGB) {.r=0, .g = 0, .b = 255});
+static void set_channel_lights(uint8_t button, Channel channel, BoppoRGB color)
+{
+    uint8_t index = channel.state < 3 ? button + 5 : button;
+
+    BoppoRGB dim = {
+        .r = color.r ? 80 : 0,
+        .g = color.g ? 80 : 0,
+        .b = color.b ? 80 : 0,
+    };
+
+    for (int i = 0; i < 4; i++) {
+        lights[button][i] = dim;
+        lights[button + 5][i] = dim;
+    }
+
+    switch (channel.state % 3) {
+        case 0:
+            lights[index][BOPPO_BUTTON_BOTTOM] = color;
+            break;
+        case 1:
+            lights[index][BOPPO_BUTTON_LEFT] = color;
+            lights[index][BOPPO_BUTTON_RIGHT] = color;
+            break;
+        case 2:
+            lights[index][BOPPO_BUTTON_TOP] = color;
+            break;
+    }
+}
+
+static void set_all_button_lights(void)
+{
+    set_channel_lights(0, active_mixer.red,   (BoppoRGB){255, 0, 0});
+    set_channel_lights(1, active_mixer.green, (BoppoRGB){0, 255, 0});
+    set_channel_lights(2, active_mixer.blue,  (BoppoRGB){0, 0, 255});
 }
 
 static void set_equal_light() {
     BoppoRGB val = (BoppoRGB){.r=255,.g=0,.b=0};
-    if(active_mixer.red.upper == target_mixer.red.upper &&
-        active_mixer.red.lower == target_mixer.red.lower &&
-        active_mixer.green.upper == target_mixer.green.upper &&
-        active_mixer.green.lower == target_mixer.green.lower &&
-        active_mixer.blue.upper == target_mixer.blue.upper &&
-        active_mixer.blue.lower == target_mixer.blue.lower) {
+    if(active_mixer.red.state == target_mixer.red.state &&
+        active_mixer.green.state == target_mixer.green.state &&
+        active_mixer.blue.state == target_mixer.blue.state) {
             val = (BoppoRGB) {.r=0,.g=255,.b=0};
         }
         for(int i = 0; i < 4; i++)
@@ -111,25 +132,15 @@ static void set_equal_light() {
 static Channel random_channel(void)
 {
     return (Channel){
-        .upper = random_u8() % (5),
-        .lower = random_u8() % (5),
+        .state = random_u8() % (7),
     };
 }
 
 #ifdef TEST
-static Channel fixed_channel(void)
+static Channel fixed_channel(uint8_t chan)
 {
     return (Channel){
-        .upper = 3,
-        .lower = 3,
-    };
-}
-
-static Channel zero_channel(void)
-{
-    return (Channel){
-        .upper = 0,
-        .lower = 0,
+        .state = chan
     };
 }
 #endif
@@ -142,9 +153,14 @@ void init(void) {
         }
     #ifdef TEST
         target_mixer = (ColorMixer){
-            .red   = fixed_channel(),
-            .green = zero_channel(),
-            .blue  = zero_channel(),
+            .red   = fixed_channel(3),
+            .green = fixed_channel(0),
+            .blue  = fixed_channel(0),
+        };
+        active_mixer = (ColorMixer) {
+            .red   = fixed_channel(0),
+            .green = fixed_channel(0),
+            .blue  = fixed_channel(0),
         };
     #else
         target_mixer = (ColorMixer){
@@ -152,12 +168,12 @@ void init(void) {
             .green = random_channel(),
             .blue  = random_channel(),
         };
-    #endif
         active_mixer = (ColorMixer) {
             .red   = random_channel(),
             .green = random_channel(),
             .blue  = random_channel(),
         };
+    #endif
         set_all_button_lights();
         set_active_mixer_light();
         set_target_mixer_light();
@@ -176,22 +192,22 @@ void _start(void) {
             if(event.pressed) {
                 switch(event.button) {
                     case 0:
-                        increment(&active_mixer.red.upper);
+                        increment(&active_mixer.red.state);
                         break;
                     case 5:
-                        increment(&active_mixer.red.lower);
+                        decrement(&active_mixer.red.state);
                         break;
                     case 1:
-                        increment(&active_mixer.green.upper);
+                        increment(&active_mixer.green.state);
                         break;
                     case 6:
-                        increment(&active_mixer.green.lower);
+                        decrement(&active_mixer.green.state);
                         break;
                     case 2:
-                        increment(&active_mixer.blue.upper);
+                        increment(&active_mixer.blue.state);
                         break;
                     case 7:
-                        increment(&active_mixer.blue.lower);
+                        decrement(&active_mixer.blue.state);
                         break;
                     case 4:
                         active_mixer = target_mixer;
