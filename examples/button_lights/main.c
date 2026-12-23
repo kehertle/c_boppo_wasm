@@ -132,7 +132,7 @@ static void set_equal_light() {
 static Channel random_channel(void)
 {
     return (Channel){
-        .state = random_u8() % (7),
+        .state = random_u8() % (6),
     };
 }
 
