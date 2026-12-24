@@ -5,6 +5,12 @@
 __attribute__((import_module("wasi_snapshot_preview1"), import_name("random_get")))
 extern int32_t random_get(void *buf, size_t len);
 
+__attribute__((import_module("wasi_snapshot_preview1"),
+               import_name("clock_time_get")))
+extern int32_t clock_time_get(uint32_t clock_id,
+                              uint64_t precision,
+                              uint64_t *timestamp);
+
 enum {STATE_INTRO, STATE_PLAYING};
 
 static BoppoLights lights;
@@ -46,6 +52,16 @@ static int colors_match(void)
     return active_mixer.red_level == target_mixer.red_level &&
            active_mixer.green_level == target_mixer.green_level &&
            active_mixer.blue_level == target_mixer.blue_level;
+}
+
+static uint64_t millis(void)
+{
+    uint64_t ns = 0;
+
+    if (clock_time_get(1, 1000000, &ns) != 0)
+        return 0;
+
+    return ns / 1000000ULL;
 }
 
 static void play_intro_sound(void)
@@ -167,12 +183,17 @@ static uint8_t random_channel(void)
     return random_u8() % (NUM_COLOR_LEVELS);
 }
 
-void init(void) {
-    for(int i = 0; i < 10; i++) {
-        for(int j = 0; j < 4; j++) {
-            lights[i][j] = (BoppoRGB) {0};
-        }
-    }
+static void set_lights(void) {
+    set_all_button_lights();
+    set_active_mixer_light();
+    set_target_mixer_light();
+    set_equal_light();
+    for (int i = 0; i < 4; i++)
+        lights[4][i] = (BoppoRGB) {.r=  239, .g=191, .b=4};
+    boppo_set_and_flush_lights(lights);  
+}
+
+static void init_play(void) {
     #ifdef TEST
         target_mixer = (ColorMixer){
             .red   = 3,
@@ -195,28 +216,79 @@ void init(void) {
             .green_level = 0,
             .blue_level  = 0,
         };
-    #endif
-        set_all_button_lights();
-        set_active_mixer_light();
-        set_target_mixer_light();
-        set_equal_light();
-        boppo_set_and_flush_lights(lights);   
+    #endif 
 }
 
 void _start(void) { 
     seed_rng();
     state = STATE_INTRO;
-    init();
     play_intro_sound();
+    uint64_t start_intro_time = millis();
     for (;;) {
-        BoppoEvent event = boppo_wait(-1);
-        if (event.type == BOPPO_EXIT)
-            return;
-        if (event.type == BOPPO_BUTTON) {
-            if(event.pressed) {
-                if(state == STATE_INTRO) {
+        if (state == STATE_INTRO) {
+            uint64_t current_time = millis();
+            uint64_t elapsed = current_time - start_intro_time;
+            BoppoEvent event = boppo_wait(1);
+            if (event.type == BOPPO_EXIT)
+                return;
+                    
+            if (event.type == BOPPO_BUTTON) {
+                if(event.pressed) {
                     stop_intro_sound();
-                } else {
+                }
+            }
+            if (event.type == BOPPO_FINISHED_AUDIO) {
+                if(event.audio_id == 0) {
+                    state = STATE_PLAYING;
+                    init_play();
+                    set_lights();   
+                }
+            } else {
+                if(elapsed >= 6000) {
+                    uint8_t val = ((elapsed - 6000) / 250) % 2 ? 0 : 255;
+                    for(int i = 0; i < 4; i++) {
+                        lights[0][i] = (BoppoRGB) {.r=255,.g=0,.b=0};
+                        lights[1][i] = (BoppoRGB) {.r=0,.g=255,.b=0};
+                        lights[2][i] = (BoppoRGB) {.r=0,.g=0,.b=255};
+                        lights[5][i] = (BoppoRGB) {.r=val,.g=0,.b=0};
+                        lights[6][i] = (BoppoRGB) {.r=0,.g=val,.b=0};
+                        lights[7][i] = (BoppoRGB) {.r=0,.g=0,.b=val};
+                    }
+                } else if(elapsed >= 4500) {
+                    uint8_t val = ((elapsed - 4500) / 250) % 2 ? 0 : 255;
+                    for(int i = 0; i < 4; i++) {
+                        lights[0][i] = (BoppoRGB) {.r=val,.g=0,.b=0};
+                        lights[1][i] = (BoppoRGB) {.r=0,.g=val,.b=0};
+                        lights[2][i] = (BoppoRGB) {.r=0,.g=0,.b=val};
+                        lights[5][i] = (BoppoRGB) {.r=255,.g=0,.b=0};
+                        lights[6][i] = (BoppoRGB) {.r=0,.g=255,.b=0};
+                        lights[7][i] = (BoppoRGB) {.r=0,.g=0,.b=255};
+                    }
+                } else if(elapsed >= 2500) {
+                    for(int i = 0; i < 4; i++) {
+                        lights[2][i] = (BoppoRGB) {.r=0,.g=0,.b=255};
+                        lights[7][i] = (BoppoRGB) {.r=0,.g=0,.b=255};
+                    }
+                } else if(elapsed >= 2000) {
+                    for(int i = 0; i < 4; i++) {
+                        lights[1][i] = (BoppoRGB) {.r=0,.g=255,.b=0};
+                        lights[6][i] = (BoppoRGB) {.r=0,.g=255,.b=0};
+                    }
+                } else if(elapsed >= 1500) {
+                    for(int i = 0; i < 4; i++) {
+                        lights[0][i] = (BoppoRGB) {.r=255,.g=0,.b=0};
+                        lights[5][i] = (BoppoRGB) {.r=255,.g=0,.b=0};
+                    }
+                } 
+                boppo_set_and_flush_lights(lights);  
+            }
+        } 
+        if (state == STATE_PLAYING) {
+            BoppoEvent event = boppo_wait(-1);
+            if (event.type == BOPPO_EXIT)
+                return;
+            if (event.type == BOPPO_BUTTON) {
+                if(event.pressed) {
                     switch(event.button) {
                         case 0:
                             increment(&active_mixer.red_level);
@@ -240,8 +312,7 @@ void _start(void) {
                             active_mixer = target_mixer;
                             break;
                         case 9:
-                            init();
-                            set_target_mixer_light();
+                            init_play();
                             break;
                         default:
                             break;
@@ -249,14 +320,7 @@ void _start(void) {
                     }
                 }
             }
+            set_lights();   
         }
-        if (event.type == BOPPO_FINISHED_AUDIO) {
-            if(event.audio_id == 0)
-                state = STATE_PLAYING;
-        }
-        set_all_button_lights();
-        set_active_mixer_light();
-        set_equal_light();
-        boppo_set_and_flush_lights(lights);     
     }
 }
