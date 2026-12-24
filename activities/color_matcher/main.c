@@ -24,6 +24,11 @@ typedef struct {
 static ColorLevel active_mixer;
 static ColorLevel target_mixer;
 
+typedef struct {
+    uint32_t start_ms;
+    void (*animate)(uint64_t elapsed);
+} Animation;
+
 static uint32_t rng_state = 0x12345678;
 static unsigned int state = STATE_INTRO;
 
@@ -219,6 +224,69 @@ static void init_play(void) {
     #endif 
 }
 
+static void set_rgb_row(int base, uint8_t red, uint8_t green, uint8_t blue)
+{
+    for (int i = 0; i < 4; i++) {
+        lights[base][i]     = (BoppoRGB){.r = red};
+        lights[base + 1][i] = (BoppoRGB){.g = green};
+        lights[base + 2][i] = (BoppoRGB){.b = blue};
+    }
+}
+
+static void show_red(uint64_t elapsed)
+{
+    (void)elapsed;
+    set_rgb_row(0, 255, 0, 0);
+    set_rgb_row(5, 255, 0, 0);
+}
+
+static void show_green(uint64_t elapsed)
+{
+    (void)elapsed;
+    set_rgb_row(0, 255, 255, 0);
+    set_rgb_row(5, 255, 255, 0);
+}
+
+static void show_all(uint64_t elapsed)
+{
+    (void)elapsed;
+    set_rgb_row(0, 255, 255, 255);
+    set_rgb_row(5, 255, 255, 255);
+}
+
+static void blink_increment(uint64_t elapsed)
+{
+    uint8_t val = (elapsed / 250) % 2 ? 0 : 255;
+    set_rgb_row(0, val, val, val);
+    set_rgb_row(5, 255, 255, 255);
+}
+
+static void blink_decrement(uint64_t elapsed)
+{
+    uint8_t val = (elapsed / 250) % 2 ? 0 : 255;
+    set_rgb_row(0, 255, 255, 255);
+    set_rgb_row(5, val, val, val);
+}
+
+static void animate_intro(uint64_t elapsed)
+{
+    static const Animation intro[] = {
+        {1500, show_red},
+        {2000, show_green},
+        {2500, show_all},
+        {4500, blink_increment},
+        {6000, blink_decrement},
+        {7500, show_all},
+    };
+
+    for (size_t i = sizeof intro / sizeof intro[0]; i-- > 0;) {
+        if (elapsed >= intro[i].start_ms) {
+            intro[i].animate(elapsed - intro[i].start_ms);
+            break;
+        }
+    }
+}
+
 void _start(void) { 
     seed_rng();
     state = STATE_INTRO;
@@ -244,42 +312,7 @@ void _start(void) {
                     set_lights();   
                 }
             } else {
-                if(elapsed >= 6000) {
-                    uint8_t val = ((elapsed - 6000) / 250) % 2 ? 0 : 255;
-                    for(int i = 0; i < 4; i++) {
-                        lights[0][i] = (BoppoRGB) {.r=255,.g=0,.b=0};
-                        lights[1][i] = (BoppoRGB) {.r=0,.g=255,.b=0};
-                        lights[2][i] = (BoppoRGB) {.r=0,.g=0,.b=255};
-                        lights[5][i] = (BoppoRGB) {.r=val,.g=0,.b=0};
-                        lights[6][i] = (BoppoRGB) {.r=0,.g=val,.b=0};
-                        lights[7][i] = (BoppoRGB) {.r=0,.g=0,.b=val};
-                    }
-                } else if(elapsed >= 4500) {
-                    uint8_t val = ((elapsed - 4500) / 250) % 2 ? 0 : 255;
-                    for(int i = 0; i < 4; i++) {
-                        lights[0][i] = (BoppoRGB) {.r=val,.g=0,.b=0};
-                        lights[1][i] = (BoppoRGB) {.r=0,.g=val,.b=0};
-                        lights[2][i] = (BoppoRGB) {.r=0,.g=0,.b=val};
-                        lights[5][i] = (BoppoRGB) {.r=255,.g=0,.b=0};
-                        lights[6][i] = (BoppoRGB) {.r=0,.g=255,.b=0};
-                        lights[7][i] = (BoppoRGB) {.r=0,.g=0,.b=255};
-                    }
-                } else if(elapsed >= 2500) {
-                    for(int i = 0; i < 4; i++) {
-                        lights[2][i] = (BoppoRGB) {.r=0,.g=0,.b=255};
-                        lights[7][i] = (BoppoRGB) {.r=0,.g=0,.b=255};
-                    }
-                } else if(elapsed >= 2000) {
-                    for(int i = 0; i < 4; i++) {
-                        lights[1][i] = (BoppoRGB) {.r=0,.g=255,.b=0};
-                        lights[6][i] = (BoppoRGB) {.r=0,.g=255,.b=0};
-                    }
-                } else if(elapsed >= 1500) {
-                    for(int i = 0; i < 4; i++) {
-                        lights[0][i] = (BoppoRGB) {.r=255,.g=0,.b=0};
-                        lights[5][i] = (BoppoRGB) {.r=255,.g=0,.b=0};
-                    }
-                } 
+                animate_intro(elapsed);
                 boppo_set_and_flush_lights(lights);  
             }
         } 
